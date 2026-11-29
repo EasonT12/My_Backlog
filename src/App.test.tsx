@@ -1,0 +1,122 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import App from './App';
+import type { Series } from './backlog';
+import type { BacklogStore } from './storage';
+
+function memoryStore(initial: Series[] = []): BacklogStore & { saved: Series[] } {
+  const store = {
+    saved: initial,
+    load: () => initial,
+    save: (series: Series[]) => {
+      store.saved = series;
+    },
+  };
+  return store;
+}
+
+function stored(id: string, title: string, overrides: Partial<Series> = {}): Series {
+  return {
+    id,
+    title,
+    url: `https://example.com/${id}`,
+    schedule: { kind: 'irregular' },
+    addedAt: new Date(2026, 9, 1).toISOString(),
+    lastReadAt: new Date(2026, 10, 20).toISOString(),
+    status: 'reading',
+    finishedAt: null,
+    staleSnoozedAt: null,
+    ...overrides,
+  };
+}
+
+// Sunday 2026-11-29, 10:00 local time.
+const clock = () => new Date(2026, 10, 29, 10);
+let idCounter = 0;
+const newId = () => `new-${++idCounter}`;
+
+function readingTitles(): string[] {
+  const list = screen.getByRole('region', { name: /^Reading/ });
+  return within(list)
+    .queryAllByRole('link')
+    .map((link) => link.textContent ?? '');
+}
+
+describe('App', () => {
+  it('adds a series to the top of the reading list and saves it', async () => {
+    const store = memoryStore([stored('a', 'Older Series')]);
+    render(<App store={store} clock={clock} newId={newId} />);
+
+    await userEvent.type(screen.getByLabelText('Title'), 'Kagurabachi');
+    await userEvent.type(screen.getByLabelText('Link where you read it'), 'https://example.com/kagura');
+    await userEvent.selectOptions(screen.getByLabelText('Updates'), 'monthly');
+    await userEvent.clear(screen.getByLabelText('Day of month'));
+    await userEvent.type(screen.getByLabelText('Day of month'), '15');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    expect(readingTitles()).toEqual(['Kagurabachi', 'Older Series']);
+    expect(screen.getByText(/Monthly on the 15th/)).toBeInTheDocument();
+    expect(store.saved.find((s) => s.title === 'Kagurabachi')?.schedule).toEqual({
+      kind: 'monthly',
+      dayOfMonth: 15,
+    });
+  });
+
+  it('highlights series with a release since the last read and announces them', () => {
+    const store = memoryStore([
+      // Released Tuesday the 24th, last read the 20th.
+      stored('u', 'Updated Series', { schedule: { kind: 'weekly', weekday: 2 } }),
+      stored('c', 'Caught Up Series', { lastReadAt: new Date(2026, 10, 28).toISOString() }),
+    ]);
+    render(<App store={store} clock={clock} newId={newId} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('1 series has a new chapter');
+    const updatedCard = screen.getByRole('link', { name: 'Updated Series' }).closest('li');
+    expect(updatedCard).toHaveClass('card--updated');
+    expect(within(updatedCard!).getByText('New chapter')).toBeInTheDocument();
+  });
+
+  it('moves a series to the top and clears its highlight when opened', async () => {
+    const store = memoryStore([
+      stored('u', 'Updated Series', { schedule: { kind: 'weekly', weekday: 2 } }),
+      stored('c', 'Caught Up Series', { lastReadAt: new Date(2026, 10, 28).toISOString() }),
+    ]);
+    render(<App store={store} clock={clock} newId={newId} />);
+    expect(readingTitles()).toEqual(['Caught Up Series', 'Updated Series']);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Updated Series' }));
+
+    expect(readingTitles()).toEqual(['Updated Series', 'Caught Up Series']);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(store.saved.find((s) => s.id === 'u')?.lastReadAt).toBe(clock().toISOString());
+  });
+
+  it('moves a finished series to the finished list', async () => {
+    render(<App store={memoryStore([stored('a', 'Chainsaw Man')])} clock={clock} newId={newId} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Finished' }));
+
+    expect(readingTitles()).toEqual([]);
+    const finished = screen.getByRole('region', { name: /^Finished/ });
+    expect(within(finished).getByRole('link', { name: 'Chainsaw Man' })).toBeInTheDocument();
+  });
+
+  it('asks about series not opened in a month, with keep and drop', async () => {
+    const store = memoryStore([
+      stored('k', 'Keep Me', { lastReadAt: new Date(2026, 9, 1).toISOString() }),
+      stored('d', 'Drop Me', { lastReadAt: new Date(2026, 9, 1).toISOString() }),
+    ]);
+    render(<App store={store} clock={clock} newId={newId} />);
+    const checkIn = screen.getByRole('region', { name: 'Still reading these?' });
+    expect(checkIn).toHaveTextContent('Keep Me: not opened in 59 days');
+
+    const keepRow = within(checkIn).getByText('Keep Me').closest('li')!;
+    await userEvent.click(within(keepRow).getByRole('button', { name: 'Keep' }));
+    const dropRow = within(checkIn).getByText('Drop Me').closest('li')!;
+    await userEvent.click(within(dropRow).getByRole('button', { name: 'Drop' }));
+
+    expect(screen.queryByRole('region', { name: 'Still reading these?' })).not.toBeInTheDocument();
+    expect(readingTitles()).toEqual(['Keep Me']);
+  });
+});

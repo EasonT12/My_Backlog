@@ -1,0 +1,27 @@
+# Manga Backlog
+
+A small website for keeping track of the manga you are reading right now.
+
+- Add a series with its title, the link where you read it, and its update schedule (weekly on a weekday, monthly on a day, or no fixed schedule).
+- The reading list works like a stack: the series you read most recently sits on top. Clicking a title opens your reading link and moves it to the top.
+- Series with a scheduled release since you last read them get a highlight, and a banner counts them when you open the site.
+- Series you have not opened in 30 days show up under "Still reading these?" with Keep and Drop buttons.
+- "Finished" moves a series to the finished list; "Read again" brings it back.
+
+Data is saved in the browser's `localStorage`, so it stays on one browser and device for now.
+
+## Development
+
+```sh
+npm install
+npm run dev      # local dev server
+npm test         # unit and UI tests (Vitest + Testing Library)
+npm run lint     # oxlint
+npm run build    # type-check and production build into dist/
+```
+
+## Layout
+
+- `src/backlog.ts`: schedule, "new chapter", and reminder logic. Pure functions that take `now` as an argument.
+- `src/storage.ts`: the `BacklogStore` interface and its `localStorage` implementation.
+- `src/App.tsx`, `src/components/`: the UI.

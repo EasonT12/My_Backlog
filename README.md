@@ -3,8 +3,8 @@
 A small website for keeping track of the manga, books, shows, and other series you are following right now.
 
 - Sign up with a username and password. Each account sees only its own backlog. "Keep me signed in on this device" (on by default) signs you in automatically for 30 days after your last visit; without it, the session ends when the browser closes.
-- Tabs under the title hold separate backlogs: Manga, Light novels, Books, Movies, and TV shows to start, plus any tab you add with "+ New tab". Books, and any custom tab added without "Has an update schedule", hide the update schedule fields. An empty tab can be deleted.
-- Add a series with a title. The link where you read it and its update schedule (weekly on a weekday or monthly on a day) are optional.
+- Tabs under the title hold separate backlogs: Manga, Light novels, Books, Movies, and TV shows to start, plus any tab you add with "+ New tab". Drag tabs to reorder them, or focus a tab and press Alt+Left/Right. Books, and any custom tab added without "Has an update schedule", hide the update schedule fields. An empty tab can be deleted.
+- Add a series with a title. The link where you read it and its update schedule are optional. Schedules are weekly on a weekday, every 2 weeks, monthly on a day, or custom (every N days or weeks from a date you pick).
 - The reading list works like a stack: the series you read most recently sits on top. The Read button (or the title) opens your reading link and moves the series to the top. Without a link, the Read button is greyed out.
 - The ⋮ menu on each card has Edit (change title, link, or schedule) and Drop.
 - Series with a known schedule and a release since you last read them get a highlight, a banner counts them, and each tab shows how many it has.

@@ -11,6 +11,7 @@ import {
   isUuid,
   parseCategoryInput,
   parseCredentials,
+  parseIdList,
   parseSeriesInput,
   parseSeriesUpdate,
   stringField,
@@ -299,6 +300,29 @@ export function createApp({ db, secureCookies, now = () => new Date() }: AppOpti
         throw new HTTPException(409, { message: 'You already have a tab with that name.' });
       throw error;
     }
+  });
+
+  /** Saves a new tab order. The body must list every one of the user's tabs exactly once. */
+  app.put('/categories/order', async (c) => {
+    const userId = c.get('user').id;
+    const ids = parseIdList(await readJson(c), 'ids');
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM categories WHERE user_id = $1', [
+      userId,
+    ]);
+    const owned = new Set(rows.map((row) => row.id));
+    if (ids.length !== owned.size || !ids.every((id) => owned.has(id))) {
+      throw new ValidationError('ids must list each of your tabs exactly once.');
+    }
+    await db.transaction(async (tx) => {
+      for (const [position, id] of ids.entries()) {
+        await tx.query('UPDATE categories SET position = $1 WHERE id = $2 AND user_id = $3', [
+          position,
+          id,
+          userId,
+        ]);
+      }
+    });
+    return c.body(null, 204);
   });
 
   app.delete('/categories/:id', async (c) => {

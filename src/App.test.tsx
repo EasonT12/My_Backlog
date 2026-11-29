@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
@@ -58,6 +58,9 @@ function fakeApi(options: { user?: User | null; series?: Series[]; categories?: 
       const category = { id: `cat-${++nextId}`, ...input, position: server.categories.length };
       server.categories = [...server.categories, category];
       return category;
+    },
+    reorderCategories: async (ids) => {
+      server.categories = ids.map((id) => server.categories.find((c) => c.id === id)!);
     },
     deleteCategory: async (id) => {
       server.categories = server.categories.filter((c) => c.id !== id);
@@ -189,9 +192,11 @@ describe('tabs', () => {
     const server = await renderBacklog();
 
     await userEvent.click(screen.getByRole('button', { name: '+ New tab' }));
-    await userEvent.type(screen.getByLabelText('Tab name'), 'Podcasts');
-    await userEvent.click(screen.getByLabelText('Has an update schedule'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add tab' }));
+    const dialog = screen.getByRole('dialog', { name: 'New tab' });
+    expect(within(dialog).getByLabelText('Tab name')).toHaveFocus();
+    await userEvent.type(within(dialog).getByLabelText('Tab name'), 'Podcasts');
+    await userEvent.click(within(dialog).getByLabelText('Has an update schedule'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create tab' }));
 
     expect(await screen.findByRole('tab', { name: 'Podcasts' })).toHaveAttribute(
       'aria-selected',
@@ -199,6 +204,42 @@ describe('tabs', () => {
     );
     expect(server.categories.at(-1)).toMatchObject({ name: 'Podcasts', hasSchedule: false });
     expect(screen.queryByLabelText('Updates (optional)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes the new-tab dialog with Escape without adding a tab', async () => {
+    const server = await renderBacklog();
+
+    await userEvent.click(screen.getByRole('button', { name: '+ New tab' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(server.categories).toHaveLength(2);
+  });
+
+  it('reorders tabs by dragging one onto another and saves the order', async () => {
+    const podcasts: Category = { id: 'podcasts', name: 'Podcasts', hasSchedule: true, position: 2 };
+    const server = await renderBacklog([], [MANGA, BOOKS, podcasts]);
+    const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+
+    // jsdom has no DataTransfer, so pass a minimal stand-in.
+    const dataTransfer = { setData: () => {}, effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(screen.getByRole('tab', { name: 'Podcasts' }), { dataTransfer });
+    fireEvent.dragOver(screen.getByRole('tab', { name: 'Manga' }), { dataTransfer });
+    fireEvent.drop(screen.getByRole('tab', { name: 'Manga' }), { dataTransfer });
+
+    expect(tabNames()).toEqual(['Podcasts', 'Manga', 'Books']);
+    await waitFor(() => expect(server.categories.map((c) => c.id)).toEqual(['podcasts', 'manga', 'books']));
+  });
+
+  it('moves the focused tab with Alt+Arrow keys', async () => {
+    const server = await renderBacklog();
+
+    screen.getByRole('tab', { name: 'Manga' }).focus();
+    await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Books', 'Manga']);
+    await waitFor(() => expect(server.categories.map((c) => c.id)).toEqual(['books', 'manga']));
   });
 
   it('offers to delete a tab only when it is empty', async () => {
@@ -293,6 +334,63 @@ describe('backlog', () => {
     expect(screen.queryByRole('region', { name: 'Still reading these?' })).not.toBeInTheDocument();
     expect(readingTitles()).toEqual(['Keep Me']);
     await waitFor(() => expect(server.series.map((s) => s.title)).toEqual(['Keep Me']));
+  });
+
+  it('adds a series that updates every 2 weeks from a chosen date', async () => {
+    const server = await renderBacklog();
+
+    await userEvent.type(screen.getByLabelText('Title'), 'Sakamoto Days');
+    await userEvent.selectOptions(screen.getByLabelText('Updates (optional)'), 'biweekly');
+    fireEvent.change(screen.getByLabelText('Next update on'), { target: { value: '2026-11-24' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    expect(await screen.findByText(/Every 2 weeks on Tuesday/)).toBeInTheDocument();
+    expect(server.series[0].schedule).toEqual({
+      kind: 'interval',
+      every: 2,
+      unit: 'week',
+      startDate: '2026-11-24',
+    });
+  });
+
+  it('sets a custom schedule from the custom dialog', async () => {
+    const server = await renderBacklog();
+
+    await userEvent.type(screen.getByLabelText('Title'), 'Daily Webcomic');
+    await userEvent.selectOptions(screen.getByLabelText('Updates (optional)'), 'custom');
+    const dialog = screen.getByRole('dialog', { name: 'Custom update schedule' });
+    await userEvent.clear(within(dialog).getByLabelText('Repeat every'));
+    await userEvent.type(within(dialog).getByLabelText('Repeat every'), '3');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Unit'), 'day');
+    fireEvent.change(within(dialog).getByLabelText('Next update on'), {
+      target: { value: '2026-11-28' },
+    });
+    expect(within(dialog).getByText('Every 3 days')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/Every 3 days/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    await waitFor(() =>
+      expect(server.series[0]?.schedule).toEqual({
+        kind: 'interval',
+        every: 3,
+        unit: 'day',
+        startDate: '2026-11-28',
+      }),
+    );
+  });
+
+  it('puts the menu back when the custom dialog is cancelled', async () => {
+    await renderBacklog();
+
+    await userEvent.selectOptions(screen.getByLabelText('Updates (optional)'), 'weekly');
+    await userEvent.selectOptions(screen.getByLabelText('Updates (optional)'), 'custom');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Updates (optional)')).toHaveValue('weekly');
   });
 
   it('adds a series with only a title and greys out its Read button', async () => {

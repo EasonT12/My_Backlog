@@ -67,6 +67,28 @@ describe('latestRelease', () => {
   });
 });
 
+describe('latestRelease for interval schedules', () => {
+  // Every 2 weeks from Tuesday 2026-11-10: releases on the 10th and 24th, then Dec 8.
+  const biweekly: Schedule = { kind: 'interval', every: 2, unit: 'week', startDate: '2026-11-10' };
+
+  it('returns the most recent release in the cycle', () => {
+    expect(latestRelease(biweekly, new Date(2026, 10, 29, 9))).toEqual(new Date(2026, 10, 24));
+    expect(latestRelease(biweekly, new Date(2026, 10, 23, 23))).toEqual(new Date(2026, 10, 10));
+    expect(latestRelease(biweekly, new Date(2026, 11, 8, 0, 5))).toEqual(new Date(2026, 11, 8));
+  });
+
+  it('returns null before the first release date', () => {
+    expect(latestRelease(biweekly, new Date(2026, 10, 9, 23))).toBeNull();
+  });
+
+  it('counts calendar days across daylight saving changes', () => {
+    // US clocks change on 2026-11-01; every 3 days from Oct 30 lands on Nov 2 and Nov 5.
+    const everyThreeDays: Schedule = { kind: 'interval', every: 3, unit: 'day', startDate: '2026-10-30' };
+    expect(latestRelease(everyThreeDays, new Date(2026, 10, 4, 12))).toEqual(new Date(2026, 10, 2));
+    expect(latestRelease(everyThreeDays, new Date(2026, 10, 5, 0, 30))).toEqual(new Date(2026, 10, 5));
+  });
+});
+
 describe('hasNewChapter', () => {
   const weekly: Schedule = { kind: 'weekly', weekday: TUESDAY };
 
@@ -184,5 +206,14 @@ describe('describeSchedule', () => {
     expect(describeSchedule({ kind: 'monthly', dayOfMonth: 12 })).toBe('Monthly on the 12th');
     expect(describeSchedule({ kind: 'monthly', dayOfMonth: 23 })).toBe('Monthly on the 23rd');
     expect(describeSchedule({ kind: 'irregular' })).toBe('Update schedule unknown');
+    expect(describeSchedule({ kind: 'interval', every: 2, unit: 'week', startDate: '2026-11-10' })).toBe(
+      'Every 2 weeks on Tuesday',
+    );
+    expect(describeSchedule({ kind: 'interval', every: 1, unit: 'day', startDate: '2026-11-10' })).toBe(
+      'Every day',
+    );
+    expect(describeSchedule({ kind: 'interval', every: 10, unit: 'day', startDate: '2026-11-10' })).toBe(
+      'Every 10 days',
+    );
   });
 });

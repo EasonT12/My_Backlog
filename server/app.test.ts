@@ -308,6 +308,38 @@ describe('categories', () => {
     ).toBe(409);
   });
 
+  it('saves a new tab order and requires every tab exactly once', async () => {
+    const client = await signedIn();
+    const ids = (await backlog(client)).categories.map((c) => c.id);
+    const reordered = [ids[2], ids[0], ids[1], ...ids.slice(3)];
+
+    expect((await client.put('/api/categories/order', { ids: reordered })).status).toBe(204);
+    expect((await backlog(client)).categories.map((c) => c.id)).toEqual(reordered);
+
+    expect((await client.put('/api/categories/order', { ids: ids.slice(1) })).status).toBe(400);
+    expect((await client.put('/api/categories/order', { ids: [...ids, ids[0]] })).status).toBe(400);
+
+    const other = await signedIn('other');
+    expect((await other.put('/api/categories/order', { ids })).status).toBe(400);
+  });
+
+  it('stores every-2-weeks and custom interval schedules and rejects bad dates', async () => {
+    const client = await signedIn();
+    const manga = await tab(client, 'Manga');
+    const biweekly = { kind: 'interval', every: 2, unit: 'week', startDate: '2026-11-10' };
+
+    const created = await client.post('/api/series', { categoryId: manga.id, title: 'Biweekly', schedule: biweekly });
+    expect(created.json.series.schedule).toEqual(biweekly);
+
+    for (const schedule of [
+      { ...biweekly, startDate: '2026-02-30' },
+      { ...biweekly, every: 0 },
+      { ...biweekly, unit: 'month' },
+    ]) {
+      expect((await client.post('/api/series', { categoryId: manga.id, title: 'Bad', schedule })).status).toBe(400);
+    }
+  });
+
   it('deletes only empty tabs', async () => {
     const client = await signedIn();
     const manga = await tab(client, 'Manga');

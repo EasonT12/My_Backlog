@@ -49,14 +49,9 @@ h2 {
   margin: 32px 0 12px;
 }
 
-.subtitle,
 .empty,
 .card__meta {
   color: var(--muted);
-}
-
-.subtitle {
-  margin: 4px 0 0;
 }
 
 .banner {

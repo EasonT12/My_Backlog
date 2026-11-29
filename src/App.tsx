@@ -47,8 +47,7 @@ export default function App({ store = defaultStore, clock = systemClock, newId =
   return (
     <main className="app">
       <header>
-        <h1>Manga Backlog</h1>
-        <p className="subtitle">What you're reading, and what's new since you last checked.</p>
+        <h1>My Backlog</h1>
       </header>
 
       {updatedIds.size > 0 && (

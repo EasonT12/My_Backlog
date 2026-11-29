@@ -16,7 +16,7 @@ A small website for keeping track of the manga, books, shows, and other series y
 - `src/`: the React frontend. It talks to the server only through the `BacklogApi` interface in `src/api.ts`.
 - `src/backlog.ts`: schedule, "new chapter", and reminder logic. Pure functions that take `now` as an argument, shared by the frontend and the server.
 - `server/app.ts`: the JSON API under `/api`, built with Hono. Every query filters by the signed-in user's id.
-- `server/schema.sql`: the Postgres schema. `npm run db:migrate` applies it; it is safe to run repeatedly.
+- `server/schema.sql`: the Postgres schema. `npm run db:migrate` applies it, and every Vercel build runs it; it is safe to run repeatedly.
 - `api/index.ts` and `vercel.json`: the entry point for hosting the API as a Vercel function.
 
 Passwords are hashed with scrypt. Sessions are random tokens in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; the database stores only a SHA-256 hash of each token. Changes must be JSON requests from the site's own origin, which blocks cross-site request forgery.
@@ -42,5 +42,5 @@ GitHub Actions runs the tests, lint, and build on every push and pull request (`
 To host on Vercel with a Neon Postgres database:
 
 1. Create a Neon project and copy its pooled connection string.
-2. Run `DATABASE_URL=<connection string> npm run db:migrate` once, and again after schema changes.
-3. Import the GitHub repository in Vercel and set the `DATABASE_URL` environment variable. Vercel builds the site with Vite, serves `/api/*` from `api/index.ts`, and redeploys on every push to `main`.
+2. Import the GitHub repository in Vercel and set the `DATABASE_URL` environment variable to that string.
+3. Deploy. Each Vercel build runs `npm run db:migrate` before building, so the tables are created or updated automatically. Vercel serves `/api/*` from `api/index.ts` and redeploys on every push to `main`.

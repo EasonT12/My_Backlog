@@ -38,10 +38,8 @@ const newId = () => `new-${++idCounter}`;
 
 function readingTitles(): string[] {
   const list = screen.getByRole('region', { name: /^Reading/ });
-  return within(list)
-    .queryAllByRole('link')
-    .map((link) => link.textContent ?? '')
-    .filter((text) => text !== 'Read');
+  // Titles are links when the series has a URL and plain text otherwise.
+  return Array.from(list.querySelectorAll('.card__title')).map((title) => title.textContent ?? '');
 }
 
 describe('App', () => {
@@ -50,8 +48,8 @@ describe('App', () => {
     render(<App store={store} clock={clock} newId={newId} />);
 
     await userEvent.type(screen.getByLabelText('Title'), 'Kagurabachi');
-    await userEvent.type(screen.getByLabelText('Link where you read it'), 'https://example.com/kagura');
-    await userEvent.selectOptions(screen.getByLabelText('Updates'), 'monthly');
+    await userEvent.type(screen.getByLabelText('Link (optional)'), 'https://example.com/kagura');
+    await userEvent.selectOptions(screen.getByLabelText('Updates (optional)'), 'monthly');
     await userEvent.clear(screen.getByLabelText('Day of month'));
     await userEvent.type(screen.getByLabelText('Day of month'), '15');
     await userEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
@@ -136,5 +134,70 @@ describe('App', () => {
 
     expect(screen.queryByRole('region', { name: 'Still reading these?' })).not.toBeInTheDocument();
     expect(readingTitles()).toEqual(['Keep Me']);
+  });
+
+  it('adds a series with only a title and greys out its Read button', async () => {
+    render(<App store={memoryStore()} clock={clock} newId={newId} />);
+
+    await userEvent.type(screen.getByLabelText('Title'), 'Vinland Saga');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
+
+    expect(readingTitles()).toEqual(['Vinland Saga']);
+    expect(screen.queryByRole('link', { name: 'Vinland Saga' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Update schedule unknown/)).toBeInTheDocument();
+    const read = screen.getByRole('button', { name: 'Read' });
+    expect(read).toHaveAttribute('aria-disabled', 'true');
+    expect(read).toHaveAttribute('title', 'Add a link to this series');
+  });
+
+  it('edits a series from the three-dots menu', async () => {
+    const store = memoryStore([stored('a', 'Typo Title', { url: '' })]);
+    render(<App store={store} clock={clock} newId={newId} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Typo Title' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    const form = screen.getByRole('form', { name: 'Edit Typo Title' });
+    await userEvent.clear(within(form).getByLabelText('Title'));
+    await userEvent.type(within(form).getByLabelText('Title'), 'Fixed Title');
+    await userEvent.type(within(form).getByLabelText('Link (optional)'), 'https://example.com/fixed');
+    await userEvent.selectOptions(within(form).getByLabelText('Updates (optional)'), 'weekly');
+    await userEvent.selectOptions(within(form).getByLabelText('On'), 'Friday');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Fixed Title' })).toHaveAttribute('href', 'https://example.com/fixed');
+    expect(screen.getByText(/Every Friday/)).toBeInTheDocument();
+    expect(store.saved[0]).toMatchObject({ title: 'Fixed Title', lastReadAt: stored('a', '').lastReadAt });
+  });
+
+  it('cancels an edit without saving', async () => {
+    const store = memoryStore([stored('a', 'Original')]);
+    render(<App store={store} clock={clock} newId={newId} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Original' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await userEvent.type(screen.getByDisplayValue('Original'), ' changed');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(readingTitles()).toEqual(['Original']);
+  });
+
+  it('drops a series from the three-dots menu', async () => {
+    render(<App store={memoryStore([stored('a', 'Keep'), stored('b', 'Gone')])} clock={clock} newId={newId} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Gone' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Drop' }));
+
+    expect(readingTitles()).toEqual(['Keep']);
+  });
+
+  it('closes the menu when clicking elsewhere', async () => {
+    render(<App store={memoryStore([stored('a', 'Series')])} clock={clock} newId={newId} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Series' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('heading', { name: 'My Backlog' }));
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

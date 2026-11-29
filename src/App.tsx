@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   createSeries,
   daysSince,
+  editSeries,
   finishedList,
   hasNewChapter,
   isStale,
@@ -14,7 +15,7 @@ import {
   type NewSeriesInput,
   type Series,
 } from './backlog';
-import { AddSeriesForm } from './components/AddSeriesForm';
+import { SeriesForm } from './components/SeriesForm';
 import { FinishedCard, ReadingCard } from './components/SeriesCard';
 import { createLocalStore, type BacklogStore } from './storage';
 
@@ -85,8 +86,10 @@ export default function App({ store = defaultStore, clock = systemClock, newId =
         </section>
       )}
 
-      <AddSeriesForm
-        onAdd={(input: NewSeriesInput) => setSeries((all) => [...all, createSeries(input, newId(), clock())])}
+      <SeriesForm
+        ariaLabel="Add a series"
+        submitLabel="Add to backlog"
+        onSubmit={(input: NewSeriesInput) => setSeries((all) => [...all, createSeries(input, newId(), clock())])}
       />
 
       <section aria-labelledby="reading-heading">
@@ -102,6 +105,7 @@ export default function App({ store = defaultStore, clock = systemClock, newId =
                 now={now}
                 updated={updatedIds.has(s.id)}
                 onOpen={(id) => setSeries((all) => markRead(all, id, clock()))}
+                onEdit={(id, input) => setSeries((all) => editSeries(all, id, input))}
                 onFinish={(id) => setSeries((all) => markFinished(all, id, clock()))}
                 onDrop={(id) => setSeries((all) => removeSeries(all, id))}
               />

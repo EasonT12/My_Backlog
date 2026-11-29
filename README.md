@@ -1,10 +1,11 @@
-# Manga Backlog
+# My Backlog
 
 A small website for keeping track of the manga you are reading right now.
 
-- Add a series with its title, the link where you read it, and its update schedule (weekly on a weekday, monthly on a day, or no fixed schedule).
-- The reading list works like a stack: the series you read most recently sits on top. Clicking a title opens your reading link and moves it to the top.
-- Series with a scheduled release since you last read them get a highlight, and a banner counts them when you open the site.
+- Add a series with a title. The link where you read it and its update schedule (weekly on a weekday or monthly on a day) are optional.
+- The reading list works like a stack: the series you read most recently sits on top. The Read button (or the title) opens your reading link and moves the series to the top. Without a link, the Read button is greyed out.
+- The ⋮ menu on each card has Edit (change title, link, or schedule) and Drop.
+- Series with a known schedule and a release since you last read them get a highlight, and a banner counts them when you open the site.
 - Series you have not opened in 30 days show up under "Still reading these?" with Keep and Drop buttons.
 - "Finished" moves a series to the finished list; "Read again" brings it back.
 

@@ -16,6 +16,7 @@ export type SeriesStatus = 'reading' | 'finished';
 export interface Series {
   id: string;
   title: string;
+  /** Empty string when the user has not given a link. */
   url: string;
   schedule: Schedule;
   addedAt: string; // ISO timestamps throughout, so the data survives JSON
@@ -141,6 +142,16 @@ function updateById(all: Series[], id: string, change: (s: Series) => Series): S
   return all.map((s) => (s.id === id ? change(s) : s));
 }
 
+/** Replaces the user-editable fields, keeping reading history intact. */
+export function editSeries(all: Series[], id: string, input: NewSeriesInput): Series[] {
+  return updateById(all, id, (s) => ({
+    ...s,
+    title: input.title.trim(),
+    url: input.url.trim(),
+    schedule: input.schedule,
+  }));
+}
+
 export function markRead(all: Series[], id: string, now: Date): Series[] {
   return updateById(all, id, (s) => ({ ...s, lastReadAt: now.toISOString() }));
 }
@@ -181,6 +192,6 @@ export function describeSchedule(schedule: Schedule): string {
     case 'monthly':
       return `Monthly on the ${ordinal(schedule.dayOfMonth)}`;
     case 'irregular':
-      return 'No fixed schedule';
+      return 'Update schedule unknown';
   }
 }

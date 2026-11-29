@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSeries,
+  editSeries,
   describeSchedule,
   finishedList,
   hasNewChapter,
@@ -142,6 +143,21 @@ describe('list operations', () => {
     expect(removeSeries([a, b, c], 'b').map((s) => s.id)).toEqual(['a', 'c']);
   });
 
+  it('edits title, link, and schedule without touching reading history', () => {
+    const [edited] = editSeries([a], 'a', {
+      title: ' New Title ',
+      url: '',
+      schedule: { kind: 'weekly', weekday: TUESDAY },
+    });
+    expect(edited).toMatchObject({
+      title: 'New Title',
+      url: '',
+      schedule: { kind: 'weekly', weekday: TUESDAY },
+      lastReadAt: a.lastReadAt,
+      addedAt: a.addedAt,
+    });
+  });
+
   it('trims input and starts new series as just read', () => {
     const now = new Date(2026, 10, 20);
     const created = createSeries(
@@ -160,6 +176,6 @@ describe('describeSchedule', () => {
     expect(describeSchedule({ kind: 'monthly', dayOfMonth: 1 })).toBe('Monthly on the 1st');
     expect(describeSchedule({ kind: 'monthly', dayOfMonth: 12 })).toBe('Monthly on the 12th');
     expect(describeSchedule({ kind: 'monthly', dayOfMonth: 23 })).toBe('Monthly on the 23rd');
-    expect(describeSchedule({ kind: 'irregular' })).toBe('No fixed schedule');
+    expect(describeSchedule({ kind: 'irregular' })).toBe('Update schedule unknown');
   });
 });

@@ -4,15 +4,26 @@ import { WEEKDAY_NAMES, type NewSeriesInput, type Schedule } from '../backlog';
 type ScheduleKind = Schedule['kind'];
 
 interface Props {
-  onAdd: (input: NewSeriesInput) => void;
+  /** Pre-fills the fields when editing an existing series. */
+  initial?: NewSeriesInput;
+  submitLabel: string;
+  ariaLabel: string;
+  onSubmit: (input: NewSeriesInput) => void;
+  onCancel?: () => void;
 }
 
-export function AddSeriesForm({ onAdd }: Props) {
-  const [title, setTitle] = useState('');
-  const [url, setUrl] = useState('');
-  const [kind, setKind] = useState<ScheduleKind>('weekly');
-  const [weekday, setWeekday] = useState(() => new Date().getDay());
-  const [dayOfMonth, setDayOfMonth] = useState(1);
+const EMPTY: NewSeriesInput = { title: '', url: '', schedule: { kind: 'irregular' } };
+
+export function SeriesForm({ initial = EMPTY, submitLabel, ariaLabel, onSubmit, onCancel }: Props) {
+  const [title, setTitle] = useState(initial.title);
+  const [url, setUrl] = useState(initial.url);
+  const [kind, setKind] = useState<ScheduleKind>(initial.schedule.kind);
+  const [weekday, setWeekday] = useState(() =>
+    initial.schedule.kind === 'weekly' ? initial.schedule.weekday : new Date().getDay(),
+  );
+  const [dayOfMonth, setDayOfMonth] = useState(
+    initial.schedule.kind === 'monthly' ? initial.schedule.dayOfMonth : 1,
+  );
 
   function buildSchedule(): Schedule {
     switch (kind) {
@@ -27,33 +38,30 @@ export function AddSeriesForm({ onAdd }: Props) {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onAdd({ title, url, schedule: buildSchedule() });
-    setTitle('');
-    setUrl('');
+    onSubmit({ title, url, schedule: buildSchedule() });
+    // Only the add form stays on screen after submitting, ready for the next entry.
+    if (!onCancel) {
+      setTitle('');
+      setUrl('');
+    }
   }
 
   return (
-    <form className="add-form" onSubmit={handleSubmit} aria-label="Add a series">
+    <form className="series-form" onSubmit={handleSubmit} aria-label={ariaLabel}>
       <label>
         Title
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="One Piece" required />
       </label>
       <label>
-        Link where you read it
-        <input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://..."
-          required
-        />
+        Link (optional)
+        <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
       </label>
       <label>
-        Updates
+        Updates (optional)
         <select value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>
+          <option value="irregular">Not sure</option>
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
-          <option value="irregular">No fixed schedule</option>
         </select>
       </label>
       {kind === 'weekly' && (
@@ -81,7 +89,14 @@ export function AddSeriesForm({ onAdd }: Props) {
           />
         </label>
       )}
-      <button type="submit">Add to backlog</button>
+      <div className="series-form__buttons">
+        <button type="submit">{submitLabel}</button>
+        {onCancel && (
+          <button type="button" className="button--quiet" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

@@ -3,9 +3,9 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
-import { createSeries, type Category, type Series } from '../src/backlog';
-import type { Db, Queryable } from './db';
-import { DECOY_HASH, hashPassword, hashToken, newSessionToken, verifyPassword } from './passwords';
+import { createSeries, type Category, type Series } from '../src/backlog.js';
+import type { Db, Queryable } from './db.js';
+import { DECOY_HASH, hashPassword, hashToken, newSessionToken, verifyPassword } from './passwords.js';
 import {
   checkNewAccount,
   isUuid,
@@ -15,7 +15,7 @@ import {
   parseSeriesUpdate,
   stringField,
   ValidationError,
-} from './validate';
+} from './validate.js';
 
 export const SESSION_COOKIE = 'session';
 

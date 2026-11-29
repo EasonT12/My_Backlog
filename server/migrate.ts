@@ -1,4 +1,4 @@
-import { createPgDb, databaseUrlFromEnv, migrate } from './db';
+import { createPgDb, databaseUrlFromEnv, migrate } from './db.js';
 
 let url: string;
 try {

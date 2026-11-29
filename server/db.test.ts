@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { databaseUrlFromEnv } from './db';
+import { databaseUrlFromEnv } from './db.js';
 
 const NEON = 'postgresql://owner:secret@ep-cool-name-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require';
 

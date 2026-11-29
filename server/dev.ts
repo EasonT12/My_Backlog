@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
-import { createApp } from './app';
-import { createPgDb, databaseUrlFromEnv, migrate } from './db';
+import { createApp } from './app.js';
+import { createPgDb, databaseUrlFromEnv, migrate } from './db.js';
 
 /*
  * Local API server. `npm run dev` starts it next to Vite, which forwards

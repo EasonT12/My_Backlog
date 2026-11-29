@@ -1,5 +1,5 @@
-import { createApp } from '../server/app';
-import { createPgDb, databaseUrlFromEnv } from '../server/db';
+import { createApp } from '../server/app.js';
+import { createPgDb, databaseUrlFromEnv } from '../server/db.js';
 
 /*
  * Vercel function entry. vercel.json sends every /api/* request here, and the

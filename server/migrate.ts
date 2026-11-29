@@ -1,8 +1,10 @@
-import { createPgDb, migrate } from './db';
+import { createPgDb, databaseUrlFromEnv, migrate } from './db';
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error('Set DATABASE_URL to the Postgres connection string.');
+let url: string;
+try {
+  url = databaseUrlFromEnv();
+} catch (error) {
+  console.error((error as Error).message);
   process.exit(1);
 }
 

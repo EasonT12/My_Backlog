@@ -1,14 +1,16 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
-import { createPgDb, migrate } from './db';
+import { createPgDb, databaseUrlFromEnv, migrate } from './db';
 
 /*
  * Local API server. `npm run dev` starts it next to Vite, which forwards
  * /api requests here so the browser sees one origin, as in production.
  */
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error('Set DATABASE_URL, e.g. postgres://localhost:5432/my_backlog (see .env.example).');
+let url: string;
+try {
+  url = databaseUrlFromEnv();
+} catch (error) {
+  console.error(`${(error as Error).message} See .env.example.`);
   process.exit(1);
 }
 

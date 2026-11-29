@@ -11,6 +11,30 @@ export interface Db extends Queryable {
   transaction<T>(work: (tx: Queryable) => Promise<T>): Promise<T>;
 }
 
+/**
+ * Reads DATABASE_URL and checks that it is a postgres:// URL. A value pasted
+ * with quotes, a `psql` prefix, or a `DATABASE_URL=` prefix otherwise fails
+ * later with a confusing DNS error for a host named "base". The message never
+ * includes the value, because it contains the database password.
+ */
+export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string {
+  const value = env.DATABASE_URL?.trim();
+  if (!value) throw new Error('DATABASE_URL is not set. Set it to the Postgres connection string.');
+  let protocol = '';
+  try {
+    protocol = new URL(value).protocol;
+  } catch {
+    // Falls through to the error below.
+  }
+  if (protocol !== 'postgres:' && protocol !== 'postgresql:') {
+    throw new Error(
+      'DATABASE_URL must be only the connection string, starting with postgresql:// ' +
+        '(no quotes, no "psql", no "DATABASE_URL=").',
+    );
+  }
+  return value;
+}
+
 export function createPgDb(connectionString: string): Db {
   // Serverless hosts start many short-lived instances, so each keeps a small
   // pool. Point DATABASE_URL at the provider's pooled endpoint in production.

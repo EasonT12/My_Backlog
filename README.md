@@ -11,6 +11,10 @@ A small website for keeping track of the manga you are reading right now.
 
 Data is saved in the browser's `localStorage`, so it stays on one browser and device for now.
 
+## Deployment
+
+Every push to `main` runs the tests and deploys to GitHub Pages at https://easont12.github.io/My_Backlog/ (see `.github/workflows/deploy.yml`).
+
 ## Development
 
 ```sh

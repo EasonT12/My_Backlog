@@ -30,6 +30,15 @@ export function ReadingCard({ series, now, updated, onOpen, onFinish, onDrop }: 
         </p>
       </div>
       <div className="card__actions">
+        <a
+          className="button"
+          href={series.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => onOpen(series.id)}
+        >
+          Read
+        </a>
         <button type="button" className="button--quiet" onClick={() => onFinish(series.id)}>
           Finished
         </button>

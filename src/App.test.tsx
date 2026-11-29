@@ -40,7 +40,8 @@ function readingTitles(): string[] {
   const list = screen.getByRole('region', { name: /^Reading/ });
   return within(list)
     .queryAllByRole('link')
-    .map((link) => link.textContent ?? '');
+    .map((link) => link.textContent ?? '')
+    .filter((text) => text !== 'Read');
 }
 
 describe('App', () => {
@@ -89,6 +90,23 @@ describe('App', () => {
 
     expect(readingTitles()).toEqual(['Updated Series', 'Caught Up Series']);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(store.saved.find((s) => s.id === 'u')?.lastReadAt).toBe(clock().toISOString());
+  });
+
+  it('opens the reading link from the Read button and marks the series as read', async () => {
+    const store = memoryStore([
+      stored('u', 'Updated Series', { schedule: { kind: 'weekly', weekday: 2 } }),
+      stored('c', 'Caught Up Series', { lastReadAt: new Date(2026, 10, 28).toISOString() }),
+    ]);
+    render(<App store={store} clock={clock} newId={newId} />);
+    const card = screen.getByRole('link', { name: 'Updated Series' }).closest('li')!;
+    const readLink = within(card).getByRole('link', { name: 'Read' });
+    expect(readLink).toHaveAttribute('href', 'https://example.com/u');
+    expect(readLink).toHaveAttribute('target', '_blank');
+
+    await userEvent.click(readLink);
+
+    expect(readingTitles()).toEqual(['Updated Series', 'Caught Up Series']);
     expect(store.saved.find((s) => s.id === 'u')?.lastReadAt).toBe(clock().toISOString());
   });
 

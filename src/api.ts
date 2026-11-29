@@ -30,6 +30,8 @@ export interface BacklogApi {
   loadBacklog(): Promise<{ categories: Category[]; series: Series[] }>;
   addCategory(input: CategoryInput): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
+  /** Saves the tab order; `ids` lists every tab once. */
+  reorderCategories(ids: string[]): Promise<void>;
   addSeries(categoryId: string, input: NewSeriesInput): Promise<Series>;
   updateSeries(series: Series): Promise<Series>;
   deleteSeries(id: string): Promise<void>;
@@ -89,6 +91,7 @@ export const httpApi: BacklogApi = {
     return (await request<{ category: Category }>('POST', '/categories', input)).category;
   },
   deleteCategory: (id) => request('DELETE', `/categories/${encodeURIComponent(id)}`),
+  reorderCategories: (ids) => request('PUT', '/categories/order', { ids }),
   async addSeries(categoryId, input) {
     return (await request<{ series: Series }>('POST', '/series', { ...input, categoryId })).series;
   },

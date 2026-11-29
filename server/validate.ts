@@ -64,6 +64,16 @@ function integerIn(value: unknown, min: number, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
+const MAX_INTERVAL_EVERY = 365;
+
+/** True for a real "YYYY-MM-DD" date; rejects shapes like "2026-02-30". */
+function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export function parseSchedule(value: unknown): Schedule {
   const json = asObject(value);
   switch (json.kind) {
@@ -73,6 +83,15 @@ export function parseSchedule(value: unknown): Schedule {
     case 'monthly':
       if (integerIn(json.dayOfMonth, 1, 31))
         return { kind: 'monthly', dayOfMonth: json.dayOfMonth };
+      break;
+    case 'interval':
+      if (
+        integerIn(json.every, 1, MAX_INTERVAL_EVERY) &&
+        (json.unit === 'day' || json.unit === 'week') &&
+        isCalendarDate(json.startDate)
+      ) {
+        return { kind: 'interval', every: json.every, unit: json.unit, startDate: json.startDate };
+      }
       break;
     case 'irregular':
       return { kind: 'irregular' };
@@ -166,4 +185,17 @@ export function parseCategoryInput(body: unknown): CategoryInput {
 
 export function stringField(body: unknown, field: string): string {
   return string(asObject(body), field);
+}
+
+/** A list of distinct UUIDs, such as a new tab order. */
+export function parseIdList(body: unknown, field: string): string[] {
+  const value = asObject(body)[field];
+  if (
+    !Array.isArray(value) ||
+    !value.every((id): id is string => typeof id === 'string' && isUuid(id)) ||
+    new Set(value).size !== value.length
+  ) {
+    throw new ValidationError(`${field} must be a list of distinct ids.`);
+  }
+  return value;
 }

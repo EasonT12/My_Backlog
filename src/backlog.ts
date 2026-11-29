@@ -9,7 +9,15 @@
 export type Schedule =
   | { kind: 'weekly'; weekday: number } // 0 = Sunday ... 6 = Saturday
   | { kind: 'monthly'; dayOfMonth: number } // 1-31, clamped to short months
+  /**
+   * Every `every` days or weeks, counting from `startDate` (a local
+   * "YYYY-MM-DD" calendar date, the first release). "Every 2 weeks" is
+   * `{ every: 2, unit: 'week' }`.
+   */
+  | { kind: 'interval'; every: number; unit: IntervalUnit; startDate: string }
   | { kind: 'irregular' };
+
+export type IntervalUnit = 'day' | 'week';
 
 export type SeriesStatus = 'reading' | 'finished';
 
@@ -60,6 +68,31 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate();
 }
 
+/** Parses "YYYY-MM-DD" as midnight local time, matching how releases count from midnight. */
+export function parseLocalDate(isoDate: string): Date {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** Formats a date as "YYYY-MM-DD" in local time, the format date inputs use. */
+export function toLocalDateString(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Whole calendar days from `from` to `to`. Counting in UTC avoids the 23- or
+ * 25-hour days around daylight saving changes.
+ */
+function calendarDaysBetween(from: Date, to: Date): number {
+  const utc = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((utc(to) - utc(from)) / MS_PER_DAY);
+}
+
+export function intervalDays(schedule: { every: number; unit: IntervalUnit }): number {
+  return schedule.unit === 'week' ? schedule.every * 7 : schedule.every;
+}
+
 function monthlyReleaseIn(year: number, month: number, dayOfMonth: number): Date {
   return new Date(year, month, Math.min(dayOfMonth, daysInMonth(year, month)));
 }
@@ -82,6 +115,14 @@ export function latestRelease(schedule: Schedule, now: Date): Date | null {
       const thisMonth = monthlyReleaseIn(today.getFullYear(), today.getMonth(), schedule.dayOfMonth);
       if (thisMonth <= today) return thisMonth;
       return monthlyReleaseIn(today.getFullYear(), today.getMonth() - 1, schedule.dayOfMonth);
+    }
+    case 'interval': {
+      const start = parseLocalDate(schedule.startDate);
+      const elapsed = calendarDaysBetween(start, today);
+      // Nothing has been released before the first release date.
+      if (elapsed < 0) return null;
+      const step = intervalDays(schedule);
+      return new Date(start.getFullYear(), start.getMonth(), start.getDate() + elapsed - (elapsed % step));
     }
     case 'irregular':
       return null;
@@ -207,7 +248,15 @@ export function describeSchedule(schedule: Schedule): string {
       return `Every ${WEEKDAY_NAMES[schedule.weekday]}`;
     case 'monthly':
       return `Monthly on the ${ordinal(schedule.dayOfMonth)}`;
+    case 'interval':
+      return describeInterval(schedule);
     case 'irregular':
       return 'Update schedule unknown';
   }
+}
+
+function describeInterval({ every, unit, startDate }: { every: number; unit: IntervalUnit; startDate: string }): string {
+  if (unit === 'day') return every === 1 ? 'Every day' : `Every ${every} days`;
+  const weekday = WEEKDAY_NAMES[parseLocalDate(startDate).getDay()];
+  return every === 1 ? `Every ${weekday}` : `Every ${every} weeks on ${weekday}`;
 }

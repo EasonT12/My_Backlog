@@ -107,6 +107,13 @@ export function Backlog({ api, clock, onSessionEnded }: Props) {
     setActiveId(created.id);
   }
 
+  function reorderCategories(ids: string[]) {
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const reordered = ids.map((id, position) => ({ ...byId.get(id)!, position }));
+    setData((current) => current && { ...current, categories: reordered });
+    api.reorderCategories(ids).catch(reportFailure);
+  }
+
   async function deleteCategory(id: string) {
     try {
       await api.deleteCategory(id);
@@ -136,6 +143,7 @@ export function Backlog({ api, clock, onSessionEnded }: Props) {
         updatedCounts={updatedCounts}
         onSelect={setActiveId}
         onAdd={addCategory}
+        onReorder={reorderCategories}
       />
 
       {error && (

@@ -1,4 +1,4 @@
-import type { NewSeriesInput, Schedule, Series, SeriesStatus } from '../src/backlog';
+import type { NewSeriesInput, Schedule, Series, SeriesStatus } from '../src/backlog.js';
 
 /** Thrown for a request body the API refuses; the message is shown to the user. */
 export class ValidationError extends Error {}

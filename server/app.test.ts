@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Category, Series } from '../src/backlog';
-import { createApp, DEFAULT_CATEGORIES, SESSION_COOKIE } from './app';
-import { readSchema, type Db } from './db';
+import type { Category, Series } from '../src/backlog.js';
+import { createApp, DEFAULT_CATEGORIES, SESSION_COOKIE } from './app.js';
+import { readSchema, type Db } from './db.js';
 
 // PGlite is Postgres compiled to WebAssembly, so these tests run real SQL
 // without a database server.

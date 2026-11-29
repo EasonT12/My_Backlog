@@ -6,6 +6,8 @@ type ScheduleKind = Schedule['kind'];
 interface Props {
   /** Pre-fills the fields when editing an existing series. */
   initial?: NewSeriesInput;
+  /** False for tabs like Books, whose series have no release schedule. */
+  hasSchedule?: boolean;
   submitLabel: string;
   ariaLabel: string;
   onSubmit: (input: NewSeriesInput) => void;
@@ -14,7 +16,14 @@ interface Props {
 
 const EMPTY: NewSeriesInput = { title: '', url: '', schedule: { kind: 'irregular' } };
 
-export function SeriesForm({ initial = EMPTY, submitLabel, ariaLabel, onSubmit, onCancel }: Props) {
+export function SeriesForm({
+  initial = EMPTY,
+  hasSchedule = true,
+  submitLabel,
+  ariaLabel,
+  onSubmit,
+  onCancel,
+}: Props) {
   const [title, setTitle] = useState(initial.title);
   const [url, setUrl] = useState(initial.url);
   const [kind, setKind] = useState<ScheduleKind>(initial.schedule.kind);
@@ -26,6 +35,7 @@ export function SeriesForm({ initial = EMPTY, submitLabel, ariaLabel, onSubmit, 
   );
 
   function buildSchedule(): Schedule {
+    if (!hasSchedule) return { kind: 'irregular' };
     switch (kind) {
       case 'weekly':
         return { kind, weekday };
@@ -56,15 +66,17 @@ export function SeriesForm({ initial = EMPTY, submitLabel, ariaLabel, onSubmit, 
         Link (optional)
         <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
       </label>
-      <label>
-        Updates (optional)
-        <select value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>
-          <option value="irregular">Not sure</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </select>
-      </label>
-      {kind === 'weekly' && (
+      {hasSchedule && (
+        <label>
+          Updates (optional)
+          <select value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>
+            <option value="irregular">Not sure</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+      )}
+      {hasSchedule && kind === 'weekly' && (
         <label>
           On
           <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
@@ -76,7 +88,7 @@ export function SeriesForm({ initial = EMPTY, submitLabel, ariaLabel, onSubmit, 
           </select>
         </label>
       )}
-      {kind === 'monthly' && (
+      {hasSchedule && kind === 'monthly' && (
         <label>
           Day of month
           <input

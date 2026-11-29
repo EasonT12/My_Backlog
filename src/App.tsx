@@ -1,136 +1,72 @@
 import { useEffect, useState } from 'react';
-import {
-  createSeries,
-  daysSince,
-  editSeries,
-  finishedList,
-  hasNewChapter,
-  isStale,
-  markFinished,
-  markRead,
-  readingList,
-  removeSeries,
-  resumeReading,
-  snoozeStale,
-  type NewSeriesInput,
-  type Series,
-} from './backlog';
-import { SeriesForm } from './components/SeriesForm';
-import { FinishedCard, ReadingCard } from './components/SeriesCard';
-import { createLocalStore, type BacklogStore } from './storage';
+import { httpApi, type BacklogApi, type Credentials, type User } from './api';
+import { Backlog } from './Backlog';
+import { AuthForm } from './components/AuthForm';
 
 interface Props {
-  store?: BacklogStore;
+  api?: BacklogApi;
   clock?: () => Date;
-  newId?: () => string;
 }
 
-// Module-level defaults keep the same instances across renders, so the save
-// effect below only runs when the series actually change.
-const defaultStore = createLocalStore();
 const systemClock = () => new Date();
-const randomId = () => crypto.randomUUID();
 
-export default function App({ store = defaultStore, clock = systemClock, newId = randomId }: Props) {
-  const [series, setSeries] = useState<Series[]>(() => store.load());
+type Session = { state: 'checking' } | { state: 'signedOut' } | { state: 'signedIn'; user: User };
 
+export default function App({ api = httpApi, clock = systemClock }: Props) {
+  const [session, setSession] = useState<Session>({ state: 'checking' });
+
+  // A remembered session cookie signs the user in without showing the form.
   useEffect(() => {
-    store.save(series);
-  }, [store, series]);
+    let cancelled = false;
+    api
+      .currentUser()
+      .catch(() => null)
+      .then((user) => {
+        if (!cancelled) setSession(user ? { state: 'signedIn', user } : { state: 'signedOut' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
-  // Recomputed on every render, which is often enough for day-level schedules.
-  const now = clock();
-  const reading = readingList(series);
-  const finished = finishedList(series);
-  const updatedIds = new Set(reading.filter((s) => hasNewChapter(s, now)).map((s) => s.id));
-  const stale = reading.filter((s) => isStale(s, now));
+  async function signIn(credentials: Credentials) {
+    setSession({ state: 'signedIn', user: await api.signIn(credentials) });
+  }
+
+  async function signUp(credentials: Credentials) {
+    setSession({ state: 'signedIn', user: await api.signUp(credentials) });
+  }
+
+  async function signOut() {
+    await api.signOut().catch(() => undefined);
+    setSession({ state: 'signedOut' });
+  }
 
   return (
     <main className="app">
-      <header>
+      <header className="header">
         <h1>My Backlog</h1>
+        {session.state === 'signedIn' && (
+          <p className="header__account">
+            Signed in as <strong>{session.user.username}</strong>{' '}
+            <button type="button" className="button--quiet" onClick={signOut}>
+              Sign out
+            </button>
+          </p>
+        )}
       </header>
 
-      {updatedIds.size > 0 && (
-        <p className="banner" role="status">
-          {updatedIds.size === 1
-            ? '1 series has a new chapter since you last read it.'
-            : `${updatedIds.size} series have new chapters since you last read them.`}
-        </p>
+      {session.state === 'checking' && <p className="empty">Loading…</p>}
+      {session.state === 'signedOut' && <AuthForm onSignIn={signIn} onSignUp={signUp} />}
+      {session.state === 'signedIn' && (
+        // Keyed by user so nothing from one account's view survives into the next.
+        <Backlog
+          key={session.user.id}
+          api={api}
+          clock={clock}
+          onSessionEnded={() => setSession({ state: 'signedOut' })}
+        />
       )}
-
-      {stale.length > 0 && (
-        <section className="check-in" aria-labelledby="check-in-heading">
-          <h2 id="check-in-heading">Still reading these?</h2>
-          <ul>
-            {stale.map((s) => (
-              <li key={s.id}>
-                <span>
-                  <strong>{s.title}</strong>: not opened in {daysSince(s.lastReadAt, now)} days
-                </span>
-                <span className="card__actions">
-                  <button type="button" onClick={() => setSeries((all) => snoozeStale(all, s.id, clock()))}>
-                    Keep
-                  </button>
-                  <button
-                    type="button"
-                    className="button--quiet"
-                    onClick={() => setSeries((all) => removeSeries(all, s.id))}
-                  >
-                    Drop
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <SeriesForm
-        ariaLabel="Add a series"
-        submitLabel="Add to backlog"
-        onSubmit={(input: NewSeriesInput) => setSeries((all) => [...all, createSeries(input, newId(), clock())])}
-      />
-
-      <section aria-labelledby="reading-heading">
-        <h2 id="reading-heading">Reading ({reading.length})</h2>
-        {reading.length === 0 ? (
-          <p className="empty">Nothing here yet. Add the series you're following above.</p>
-        ) : (
-          <ul className="list">
-            {reading.map((s) => (
-              <ReadingCard
-                key={s.id}
-                series={s}
-                now={now}
-                updated={updatedIds.has(s.id)}
-                onOpen={(id) => setSeries((all) => markRead(all, id, clock()))}
-                onEdit={(id, input) => setSeries((all) => editSeries(all, id, input))}
-                onFinish={(id) => setSeries((all) => markFinished(all, id, clock()))}
-                onDrop={(id) => setSeries((all) => removeSeries(all, id))}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="finished-heading">
-        <h2 id="finished-heading">Finished ({finished.length})</h2>
-        {finished.length === 0 ? (
-          <p className="empty">Series you mark as finished show up here.</p>
-        ) : (
-          <ul className="list">
-            {finished.map((s) => (
-              <FinishedCard
-                key={s.id}
-                series={s}
-                onResume={(id) => setSeries((all) => resumeReading(all, id, clock()))}
-                onRemove={(id) => setSeries((all) => removeSeries(all, id))}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
     </main>
   );
 }

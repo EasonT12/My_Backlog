@@ -22,6 +22,8 @@ function SeriesTitle({ series, onOpen }: { series: Series; onOpen?: () => void }
 
 interface ReadingCardProps {
   series: Series;
+  /** False for tabs like Books, which hide everything about release schedules. */
+  hasSchedule: boolean;
   now: Date;
   updated: boolean;
   onOpen: (id: string) => void;
@@ -30,7 +32,16 @@ interface ReadingCardProps {
   onDrop: (id: string) => void;
 }
 
-export function ReadingCard({ series, now, updated, onOpen, onEdit, onFinish, onDrop }: ReadingCardProps) {
+export function ReadingCard({
+  series,
+  hasSchedule,
+  now,
+  updated,
+  onOpen,
+  onEdit,
+  onFinish,
+  onDrop,
+}: ReadingCardProps) {
   const [editing, setEditing] = useState(false);
 
   if (editing) {
@@ -40,6 +51,7 @@ export function ReadingCard({ series, now, updated, onOpen, onEdit, onFinish, on
           ariaLabel={`Edit ${series.title}`}
           submitLabel="Save"
           initial={{ title: series.title, url: series.url, schedule: series.schedule }}
+          hasSchedule={hasSchedule}
           onSubmit={(input) => {
             onEdit(series.id, input);
             setEditing(false);
@@ -57,7 +69,8 @@ export function ReadingCard({ series, now, updated, onOpen, onEdit, onFinish, on
         <SeriesTitle series={series} onOpen={() => onOpen(series.id)} />
         {updated && <span className="badge">New chapter</span>}
         <p className="card__meta">
-          {lastReadLabel(series, now)} · {describeSchedule(series.schedule)}
+          {lastReadLabel(series, now)}
+          {hasSchedule && ` · ${describeSchedule(series.schedule)}`}
         </p>
       </div>
       <div className="card__actions">

@@ -4,9 +4,12 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // GitHub Pages serves the site from /<repo-name>/, not the domain root.
-  base: '/My_Backlog/',
   plugins: [react()],
+  server: {
+    // The API runs separately in development (server/dev.ts); proxying keeps
+    // the browser on one origin, so the session cookie works as in production.
+    proxy: { '/api': 'http://localhost:8787' },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

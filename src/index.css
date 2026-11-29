@@ -284,3 +284,129 @@ button,
 .menu__item--danger {
   color: #dc2626;
 }
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.header__account {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.header__account button {
+  margin-left: 8px;
+}
+
+.tabs {
+  margin-top: 20px;
+}
+
+.tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  padding: 8px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.tab--add {
+  font-weight: 400;
+}
+
+.tab__count {
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+.banner--error {
+  border-color: #dc2626;
+  background: transparent;
+  color: #dc2626;
+}
+
+.checkbox-label,
+.series-form .checkbox-label,
+.auth-form .auth-form__remember {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-error,
+.auth-form__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #dc2626;
+}
+
+.tab-delete {
+  margin-top: 32px;
+  text-align: right;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 360px;
+  margin: 48px auto 0;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.auth-form h2 {
+  margin: 0;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.auth-form__hint,
+.auth-form__switch {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.link-button {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}

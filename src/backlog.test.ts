@@ -26,6 +26,7 @@ function series(overrides: Partial<Series> = {}): Series {
     ...createSeries(
       { title: 'Blue Lock', url: 'https://example.com/blue-lock', schedule: { kind: 'irregular' } },
       'id-1',
+      'manga',
       new Date(2026, 10, 1, 12),
     ),
     ...overrides,
@@ -163,9 +164,15 @@ describe('list operations', () => {
     const created = createSeries(
       { title: '  Dandadan ', url: ' https://example.com/d ', schedule: { kind: 'irregular' } },
       'x',
+      'manga',
       now,
     );
-    expect(created).toMatchObject({ title: 'Dandadan', url: 'https://example.com/d', status: 'reading' });
+    expect(created).toMatchObject({
+      categoryId: 'manga',
+      title: 'Dandadan',
+      url: 'https://example.com/d',
+      status: 'reading',
+    });
     expect(created.lastReadAt).toBe(now.toISOString());
   });
 });

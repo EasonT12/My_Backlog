@@ -13,8 +13,18 @@ export type Schedule =
 
 export type SeriesStatus = 'reading' | 'finished';
 
+/** A backlog tab, such as Manga or Books. */
+export interface Category {
+  id: string;
+  name: string;
+  /** False for media without releases, such as books: their series never get a schedule. */
+  hasSchedule: boolean;
+  position: number;
+}
+
 export interface Series {
   id: string;
+  categoryId: string;
   title: string;
   /** Empty string when the user has not given a link. */
   url: string;
@@ -122,10 +132,16 @@ export interface NewSeriesInput {
   schedule: Schedule;
 }
 
-export function createSeries(input: NewSeriesInput, id: string, now: Date): Series {
+export function createSeries(
+  input: NewSeriesInput,
+  id: string,
+  categoryId: string,
+  now: Date,
+): Series {
   const timestamp = now.toISOString();
   return {
     id,
+    categoryId,
     title: input.title.trim(),
     url: input.url.trim(),
     schedule: input.schedule,
